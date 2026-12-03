@@ -1,6 +1,6 @@
 /* KANTORKU — service worker: menyimpan tampilan aplikasi agar cepat dibuka & bisa di-install.
    Data selalu diambil langsung dari server (tidak di-cache). Naikkan VERSI setiap memperbarui file. */
-var VERSI = 'kantorku-v2';
+var VERSI = 'kantorku-v3';
 var FILE = ['./', 'index.html', 'css/style.css', 'js/config.js', 'js/core.js', 'js/v-auth.js', 'js/v-kerja.js',
   'js/v-poin.js', 'js/v-lain.js', 'js/main.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'img/logo-k.png'];
 

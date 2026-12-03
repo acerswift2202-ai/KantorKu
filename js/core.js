@@ -34,20 +34,36 @@
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()); }
     catch (e) { return new Date().toISOString().slice(0, 10); }
   };
+  /** Ubah nilai tanggal apa pun menjadi "yyyy-MM-dd HH:mm:ss" (atau "" bila tidak dikenali). */
+  K.normalTgl = function (s) {
+    if (!s) return '';
+    s = String(s);
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s;
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return '';
+    try {
+      return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(d).replace('T', ' ');
+    } catch (e) { return d.toISOString().slice(0, 19).replace('T', ' '); }
+  };
   K.tgl = function (s, denganTahun) {
+    s = K.normalTgl(s);
     if (!s) return '—';
-    var p = String(s).slice(0, 10).split('-');
+    var p = s.slice(0, 10).split('-');
     var t = Number(p[2]) + ' ' + BULAN[Number(p[1]) - 1];
     return denganTahun === false ? t : t + ' ' + p[0];
   };
   K.tglPendek = function (s) {
+    s = K.normalTgl(s);
     if (!s) return '—';
     var tahunIni = K.hariIni().slice(0, 4);
     return K.tgl(s, String(s).slice(0, 4) !== tahunIni);
   };
   K.waktu = function (ts) { // "2026-11-28 14:30:00" → "28 Nov 2026 14.30"
+    ts = K.normalTgl(ts);
     if (!ts) return '';
-    return K.tgl(ts) + ' ' + String(ts).slice(11, 16).replace(':', '.');
+    var jam = ts.slice(11, 16);
+    return K.tgl(ts) + (jam ? ' ' + jam.replace(':', '.') : '');
   };
   K.selisihHari = function (tgl) {
     var a = new Date(K.hariIni() + 'T00:00:00Z'), b = new Date(String(tgl).slice(0, 10) + 'T00:00:00Z');
@@ -335,13 +351,20 @@
         K.ik('cek').replace('<svg', '<svg width="15" height="15" stroke-width="3"') + '</span>';
     }
     if (it.status === 'Menunggu verifikasi') {
-      return '<span style="flex:none;width:26px;height:26px;border-radius:50%;background:var(--violet-soft);color:var(--violet);display:grid;place-items:center;margin-top:1px">' +
-        K.ik('jamPasir').replace('<svg', '<svg width="14" height="14"') + '</span>';
+      return '<span style="flex:none;width:26px;height:26px;border-radius:50%;background:var(--violet);color:#fff;display:grid;place-items:center;margin-top:1px">' +
+        K.ik('jamPasir').replace('<svg', '<svg width="15" height="15" stroke-width="2.4"') + '</span>';
     }
     return '<span style="margin-top:1px;display:flex">' + K.ring(it.progress, 26, { ikon: true, telat: it.terlambat || it.status === 'Revisi' }) + '</span>';
   };
 
   /** Baris poin ringkas (dipakai di beranda, dashboard, sub poin). */
+  /** Teks kecil di kanan baris poin: persen, atau nama status bila sudah tahap akhir. */
+  K.labelStatus = function (it) {
+    var lbl = { 'Menunggu verifikasi': ['violet', 'Menunggu verifikasi'], 'DONE': ['success', 'DONE'], 'Revisi': ['danger', 'Revisi · ' + it.progress + '%'],
+      'Diajukan': ['muted', 'Usulan'], 'Ditolak': ['danger', 'Ditolak'] }[it.status];
+    if (!lbl) return '<div class="tiny muted tabular">' + it.progress + '%</div>';
+    return '<div class="tiny tabular" style="font-weight:700;color:var(--' + lbl[0] + ')">' + lbl[1] + '</div>';
+  };
   K.baris = function (it, users, opsi) {
     opsi = opsi || {};
     var sub = opsi.sub != null ? opsi.sub :
@@ -350,7 +373,7 @@
       '<div class="isi"><div class="judul' + (it.prioritas ? ' prio-teks' : '') + '">' +
       (it.prioritas ? K.ik('flag', 'flag') + ' ' : '') + K.esc(it.judul) + '</div>' +
       '<div class="sub">' + sub + '</div></div>' +
-      '<div class="kanan">' + (opsi.kanan != null ? opsi.kanan : K.deadline(it) + '<div class="tiny muted tabular">' + it.progress + '%</div>') + '</div></a>';
+      '<div class="kanan">' + (opsi.kanan != null ? opsi.kanan : K.deadline(it) + K.labelStatus(it)) + '</div></a>';
   };
 
   K.memuatHtml = '<div class="skel"></div><div class="skel" style="height:160px"></div><div class="skel"></div>';
