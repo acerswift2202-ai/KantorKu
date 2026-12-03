@@ -14,6 +14,7 @@
   K.state.token = K.store.get('kantorku_token');
   try { K.state.user = JSON.parse(K.store.get('kantorku_user') || 'null'); } catch (e) { K.state.user = null; }
   if (!K.state.user) K.state.token = null;
+  if (K.state.token) K.muatCacheLokal();
 
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-tema]');

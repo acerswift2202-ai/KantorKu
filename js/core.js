@@ -191,7 +191,47 @@
 
   /** Tulis data: kosongkan cache agar semua layar memuat data terbaru. */
   K.tulis = function (action, data) {
-    return K.api(action, data).then(function (d) { K.cache = {}; return d; });
+    return K.api(action, data).then(function (d) { K.cache = {}; K._prefetch = false; K.simpanCacheLokal(); return d; });
+  };
+
+  /* Data terakhir disimpan di HP → saat aplikasi dibuka lagi layar langsung tampil, lalu disegarkan. */
+  var KUNCI_CACHE = 'kantorku_cache_v1', tSimpan = null;
+  K.simpanCacheLokal = function () {
+    clearTimeout(tSimpan);
+    tSimpan = setTimeout(function () {
+      if (!K.state.user) return;
+      var isi = {};
+      Object.keys(K.cache).forEach(function (k) { if (K.cache[k].s) isi[k] = K.cache[k].data; });
+      var teks = JSON.stringify({ u: K.state.user.user_id, t: Date.now(), c: isi });
+      if (teks.length < 1500000) store.set(KUNCI_CACHE, teks, store.get('kantorku_ingat') === '0');
+    }, 400);
+  };
+  K.muatCacheLokal = function () {
+    try {
+      var o = JSON.parse(store.get(KUNCI_CACHE) || 'null');
+      if (!o || !K.state.user || o.u !== K.state.user.user_id || Date.now() - o.t > 7 * 864e5) return;
+      Object.keys(o.c).forEach(function (k) { if (!K.cache[k]) K.cache[k] = { data: o.c[k], s: JSON.stringify(o.c[k]) }; });
+    } catch (e) { /* abaikan */ }
+  };
+  K.hapusCacheLokal = function () { clearTimeout(tSimpan); store.set(KUNCI_CACHE, null); };
+
+  /** Muat layar utama lain di belakang layar agar saat dibuka langsung tampil. */
+  K.prefetch = function () {
+    if (K._prefetch || !K.state.token) return;
+    K._prefetch = true;
+    var bulan = K.hariIni().slice(0, 7);
+    var daftar = [['projects', 'projects.list'], ['notif', 'notif.list'], ['kal:' + bulan, 'kalender', { bulan: bulan }]];
+    if (K.isManager()) daftar.push(['dashboard', 'dashboard']);
+    daftar.forEach(function (x, i) {
+      setTimeout(function () {
+        K.api(x[1], x[2]).then(function (d) {
+          if (!K.state.token) return;
+          K.cache[x[0]] = { data: d, s: JSON.stringify(d) };
+          if (x[0] === 'notif') K.setUnread(d.belumDibaca);
+          K.simpanCacheLokal();
+        }).catch(function () {});
+      }, 300 * i);
+    });
   };
 
   /**
@@ -206,7 +246,9 @@
       if (rid !== K.renderId) return;
       var s = JSON.stringify(d);
       K.cache[key] = { data: d, s: s };
+      K.simpanCacheLokal();
       if (!lama || lama.s !== s) render(d);
+      if (key === 'beranda') setTimeout(K.prefetch, 400);
     }).catch(function (err) {
       if (rid !== K.renderId) return;
       if (!lama) K.main('<div class="card glass"><div class="error-box">' + K.esc(err.message) + '</div>' +
@@ -232,7 +274,8 @@
     store.set('kantorku_user', user ? JSON.stringify(user) : null, sesiSaja);
   };
   K.keluarLokal = function () {
-    K.state.token = null; K.state.user = null; K.cache = {};
+    K.state.token = null; K.state.user = null; K.cache = {}; K._prefetch = false;
+    K.hapusCacheLokal();
     store.set('kantorku_token', null); store.set('kantorku_user', null);
   };
   K.isManager = function () { return K.state.user && K.state.user.role === 'manager'; };
